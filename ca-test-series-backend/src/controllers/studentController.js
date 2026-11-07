@@ -1842,7 +1842,14 @@ exports.downloadStudyMaterial = async (req, res) => {
     if (material.fileInfo && material.fileInfo.url) {
       // Remove the /uploads prefix to get the actual path in storage
       const urlPath = material.fileInfo.url.replace('/uploads/', '');
-      filePath = path.join(__dirname, '../../storage', urlPath);
+      const storageRoot = path.resolve(__dirname, '../../storage');
+      filePath = path.resolve(storageRoot, urlPath);
+      // Records written before fileInfo was validated may still point outside the
+      // storage root; never stream a file that escaped it.
+      if (filePath !== storageRoot && !filePath.startsWith(storageRoot + path.sep)) {
+        console.error('Blocked study material path escaping storage root:', material.fileInfo.url);
+        return res.status(400).json({ message: 'Invalid file path' });
+      }
     } else {
       return res.status(404).json({ message: 'File not found' });
     }

@@ -25,6 +25,10 @@ FILES=(
   src/routes/planRoutes.js
   src/routes/testSeriesRoutes.js
   src/routes/userRoutes.js
+  # security fixes - reset-token injection, study-material path traversal, isActive at signin
+  src/controllers/authController.js
+  src/controllers/studentController.js
+  src/routes/authRoutes.js
 )
 
 chmod 400 "$KEY"

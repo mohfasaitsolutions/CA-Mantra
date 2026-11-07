@@ -79,6 +79,7 @@ exports.signin = async (req,res) => {
   const match = await user.comparePassword(password);
   if (!match) return res.status(401).json({ message: 'Invalid credentials' });
   if (!user.emailVerified) return res.status(403).json({ message: 'Email not verified' });
+  if (!user.isActive) return res.status(403).json({ message: 'Account is deactivated' });
   const token = signJwt({ id: user._id, email: user.email, role: user.role });
   res.json({ token, user: { id: user._id, studentId: user.studentNumericId, fullName: user.fullName, email: user.email, role: user.role, caLevel: user.caLevel, mobile: user.mobile } });
 };
@@ -97,6 +98,9 @@ exports.requestPasswordReset = async (req,res) => {
 
 exports.resetPassword = async (req,res) => {
   const { token, password } = req.body;
+  // Must be a string: an object here (e.g. {"$ne":null}) would be cast as a query
+  // operator and match any user holding a live reset token.
+  if (typeof token !== 'string') return res.status(400).json({ message: 'Invalid or expired token' });
   const user = await User.findOne({ resetPasswordToken: token, resetPasswordExpires: { $gt: new Date() } });
   if (!user) return res.status(400).json({ message: 'Invalid or expired token' });
   user.password = password;

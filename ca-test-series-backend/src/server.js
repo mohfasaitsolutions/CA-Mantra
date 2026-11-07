@@ -32,7 +32,7 @@ async function bootstrap() {
   initializeStorageDirectories();
 
   // Seed demo users only when explicitly enabled (never by default, never in production)
-  if (process.env.SEED_DEFAULT_USERS === 'true') {
+  if (process.env.SEED_DEFAULT_USERS === 'true' && process.env.NODE_ENV !== 'production') {
     await seedDefaultUsers();
   }
 

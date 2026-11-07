@@ -17,7 +17,7 @@ router.get('/verify-email', ctrl.verifyEmail);
 router.post('/signin', [ body('email').isEmail(), body('password').notEmpty() ], ctrl.signin);
 router.post('/evaluator/signin', [ body('email').isEmail(), body('password').notEmpty() ], ctrl.evaluatorSignin);
 router.post('/forgot-password', [ body('email').isEmail() ], ctrl.requestPasswordReset);
-router.post('/reset-password', [ body('token').notEmpty(), body('password').isLength({ min:6 }) ], ctrl.resetPassword);
+router.post('/reset-password', [ body('token').isString().isLength({ min:64, max:64 }).isHexadecimal(), body('password').isLength({ min:6 }) ], ctrl.resetPassword);
 router.post('/resend-verification', [ body('email').isEmail() ], ctrl.resendVerification);
 
 // Authenticated change password

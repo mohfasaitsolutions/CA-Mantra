@@ -6,6 +6,26 @@ const Purchase = require('../models/Purchase');
 const Payment = require('../models/Payment');
 const ROLES = require('../constants/roles');
 const mongoose = require('mongoose');
+const path = require('path');
+
+// fileInfo comes straight from the request body and its `url` is later joined onto
+// the storage root (see downloadStudyMaterial). A value like "/uploads/../.env"
+// escapes that root. Validate by resolving the path rather than by matching
+// characters: real uploads contain spaces, apostrophes and ampersands, so a
+// character allow-list would reject legitimate files.
+const STORAGE_ROOT = path.resolve(__dirname, '../../storage');
+
+function invalidFileInfo(fileInfo) {
+  if (!fileInfo || typeof fileInfo !== 'object' || Array.isArray(fileInfo)) return 'fileInfo must be an object';
+  const url = fileInfo.url;
+  if (typeof url !== 'string' || !url.startsWith('/uploads/')) return 'fileInfo.url must be a path under /uploads/';
+  if (url.includes('\0') || url.includes('\\')) return 'fileInfo.url contains invalid characters';
+  const resolved = path.resolve(STORAGE_ROOT, url.replace('/uploads/', ''));
+  if (resolved !== STORAGE_ROOT && !resolved.startsWith(STORAGE_ROOT + path.sep)) {
+    return 'fileInfo.url must stay within the storage directory';
+  }
+  return null;
+}
 
 function monthNames() {
   return ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -1165,6 +1185,11 @@ exports.createStudyMaterial = async (req, res) => {
       });
     }
 
+    const fileInfoError = invalidFileInfo(fileInfo);
+    if (fileInfoError) {
+      return res.status(400).json({ message: fileInfoError });
+    }
+
     // Validate price for paid materials
     if (type === 'PAID' && (!price || price <= 0)) {
       return res.status(400).json({
@@ -1263,6 +1288,11 @@ exports.updateStudyMaterial = async (req, res) => {
     const updates = {};
     for (const field of EDITABLE_FIELDS) {
       if (req.body[field] !== undefined) updates[field] = req.body[field];
+    }
+
+    if (updates.fileInfo !== undefined) {
+      const fileInfoError = invalidFileInfo(updates.fileInfo);
+      if (fileInfoError) return res.status(400).json({ message: fileInfoError });
     }
 
     const material = await StudyMaterial.findByIdAndUpdate(
