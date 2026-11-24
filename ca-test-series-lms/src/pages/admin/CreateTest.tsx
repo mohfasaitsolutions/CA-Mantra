@@ -218,6 +218,37 @@ const CreateTest = () => {
       return;
     }
 
+    // These mirror the server's validation. Without them a test is accepted
+    // here and only rejected at the end of the multi-step save, which discards
+    // the whole series.
+    if (title.trim().length > 200) {
+      toast({
+        title: "Error",
+        description: `Test title must be 200 characters or fewer (currently ${title.trim().length}).`,
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (instructions.length > 2000) {
+      toast({
+        title: "Error",
+        description: `Instructions must be 2000 characters or fewer (currently ${instructions.length}).`,
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const durationMinutes = parseInt(duration);
+    if (!Number.isInteger(durationMinutes) || durationMinutes < 1) {
+      toast({
+        title: "Error",
+        description: "Duration must be a whole number of minutes, at least 1.",
+        variant: "destructive",
+      });
+      return;
+    }
+
     // Validate total marks for subjective tests
     if (type === "SUBJECTIVE") {
       if (!totalMarks || parseInt(totalMarks) <= 0) {
@@ -249,7 +280,7 @@ const CreateTest = () => {
       title,
       type,
       subject,
-      duration: parseInt(duration),
+      duration: durationMinutes,
       instructions,
       passingPercentage: parseInt(passingPercentage) || 40,
       totalMarks: type === "SUBJECTIVE" ? parseInt(totalMarks) : undefined,
@@ -348,6 +379,7 @@ const CreateTest = () => {
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
                     placeholder="e.g., Chapter 1: Accounting Fundamentals - Objective"
+                    maxLength={200}
                     required
                   />
                   <p className="text-xs text-gray-500">
@@ -458,8 +490,12 @@ const CreateTest = () => {
                     value={instructions}
                     onChange={(e) => setInstructions(e.target.value)}
                     placeholder="Enter test instructions for students..."
+                    maxLength={2000}
                     rows={3}
                   />
+                  <p className="text-xs text-gray-500">
+                    {instructions.length}/2000 characters
+                  </p>
                 </div>
 
                 {type === "SUBJECTIVE" && (

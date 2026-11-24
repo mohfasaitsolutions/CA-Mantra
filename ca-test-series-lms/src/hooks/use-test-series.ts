@@ -68,6 +68,8 @@ export const useTestSeriesManagement = () => {
   const createTestSeries = async (testSeriesData: TestSeries): Promise<string | null> => {
     setIsLoading(true);
     let createdTestSeriesId: string | null = null;
+    // Which test the multi-step save is on, so a failure can name it.
+    let failingTestTitle: string | null = null;
 
     try {
       // Validate and convert price
@@ -157,6 +159,7 @@ export const useTestSeriesManagement = () => {
       // Then, create each test in the series
       for (const test of testSeriesData.tests) {
         console.log('Creating test:', test.title, 'for test series:', testSeriesId);
+        failingTestTitle = test.title;
 
         const testData: CreateTestData = {
           title: test.title.trim(), // Trim whitespace to avoid issues
@@ -219,6 +222,8 @@ export const useTestSeriesManagement = () => {
         }
       }
 
+      failingTestTitle = null;
+
       toast({
         title: "Draft saved",
         description: "Test series saved as a draft. Publish it when everything is ready.",
@@ -242,7 +247,19 @@ export const useTestSeriesManagement = () => {
         }
       }
 
-      const errorMessage = (error as any)?.response?.data?.error || (error as any)?.response?.data?.message || (error as { message?: string })?.message || 'Failed to create test series';
+      // The API answers a failed validation with a generic `message` plus an
+      // `errors` array naming the offending fields. Reporting only `message`
+      // leaves the user with "Validation error" and nothing to act on, so
+      // prefer the detail when it is there.
+      const responseData = (error as any)?.response?.data;
+      const fieldErrors: string[] = Array.isArray(responseData?.errors)
+        ? responseData.errors
+            .map((e: { msg?: string; message?: string }) => e?.msg || e?.message)
+            .filter(Boolean)
+        : [];
+      const baseMessage = responseData?.error || responseData?.message || (error as { message?: string })?.message || 'Failed to create test series';
+      const detail = fieldErrors.length > 0 ? `${baseMessage}: ${fieldErrors.join('; ')}` : baseMessage;
+      const errorMessage = failingTestTitle ? `${detail} (in test "${failingTestTitle}")` : detail;
       const saveStatus = createdTestSeriesId
         ? rollbackSucceeded
           ? 'The incomplete series was removed. Your form data is still here; please retry.'
