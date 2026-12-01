@@ -252,11 +252,21 @@ export const useTestSeriesManagement = () => {
       // leaves the user with "Validation error" and nothing to act on, so
       // prefer the detail when it is there.
       const responseData = (error as any)?.response?.data;
-      const fieldErrors: string[] = Array.isArray(responseData?.errors)
+      // A test with many incomplete questions returns one error per field, so
+      // the same sentence can come back dozens of times. Collapse duplicates
+      // and cap the list, otherwise the toast is an unreadable wall of text.
+      const rawErrors: string[] = Array.isArray(responseData?.errors)
         ? responseData.errors
             .map((e: { msg?: string; message?: string }) => e?.msg || e?.message)
             .filter(Boolean)
         : [];
+      const MAX_SHOWN = 4;
+      const counts = new Map<string, number>();
+      rawErrors.forEach((msg) => counts.set(msg, (counts.get(msg) || 0) + 1));
+      const unique = [...counts.entries()].map(([msg, count]) => (count > 1 ? `${msg} (x${count})` : msg));
+      const fieldErrors = unique.length > MAX_SHOWN
+        ? [...unique.slice(0, MAX_SHOWN), `and ${unique.length - MAX_SHOWN} more`]
+        : unique;
       const baseMessage = responseData?.error || responseData?.message || (error as { message?: string })?.message || 'Failed to create test series';
       const detail = fieldErrors.length > 0 ? `${baseMessage}: ${fieldErrors.join('; ')}` : baseMessage;
       const errorMessage = failingTestTitle ? `${detail} (in test "${failingTestTitle}")` : detail;

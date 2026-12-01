@@ -273,6 +273,64 @@ const CreateTest = () => {
       return;
     }
 
+    // Rows the author never typed into are dropped rather than reported, which
+    // matches what the server does with them.
+    const isBlankQuestion = (q: MCQQuestion) =>
+      !q.questionText?.trim() &&
+      !["A", "B", "C", "D"].some((k) => q.options?.[k as "A"]?.trim());
+
+    const usableQuestions =
+      type === "OBJECTIVE" ? mcqQuestions.filter((q) => !isBlankQuestion(q)) : [];
+
+    if (type === "OBJECTIVE") {
+      // Catch half-filled questions here. Left to the save, they are rejected
+      // only after the series and its tests exist, which throws all of it away.
+      const incomplete = usableQuestions
+        .map((q, i) => {
+          const missing: string[] = [];
+          if (!q.questionText?.trim()) missing.push("question text");
+          const missingOptions = ["A", "B", "C", "D"].filter(
+            (k) => !q.options?.[k as "A"]?.trim()
+          );
+          if (missingOptions.length > 0) {
+            missing.push(
+              `option${missingOptions.length > 1 ? "s" : ""} ${missingOptions.join(", ")}`
+            );
+          }
+          if (!["A", "B", "C", "D"].includes(q.correctAnswer)) {
+            missing.push("a correct answer");
+          }
+          if (!Number.isInteger(q.marks) || q.marks < 1 || q.marks > 100) {
+            missing.push("marks between 1 and 100");
+          }
+          return missing.length > 0 ? `Question ${i + 1} needs ${missing.join(", ")}` : null;
+        })
+        .filter(Boolean) as string[];
+
+      if (incomplete.length > 0) {
+        const shown = incomplete.slice(0, 3).join("; ");
+        toast({
+          title: "Some questions are incomplete",
+          description:
+            incomplete.length > 3
+              ? `${shown}; and ${incomplete.length - 3} more.`
+              : `${shown}.`,
+          variant: "destructive",
+        });
+        return;
+      }
+
+      if (usableQuestions.length === 0) {
+        toast({
+          title: "Error",
+          description:
+            "Please add at least one MCQ question for objective tests.",
+          variant: "destructive",
+        });
+        return;
+      }
+    }
+
     setIsSubmitting(true);
 
     const testData: TestForm = {
@@ -286,7 +344,7 @@ const CreateTest = () => {
       totalMarks: type === "SUBJECTIVE" ? parseInt(totalMarks) : undefined,
       allowedEvaluatorIds:
         type === "SUBJECTIVE" ? selectedEvaluatorIds : undefined,
-      mcqQuestions: type === "OBJECTIVE" ? mcqQuestions : [],
+      mcqQuestions: type === "OBJECTIVE" ? usableQuestions : [],
       subjectiveQuestionPaper:
         type === "SUBJECTIVE"
           ? subjectiveQuestionPaper || existingTest?.subjectiveQuestionPaper

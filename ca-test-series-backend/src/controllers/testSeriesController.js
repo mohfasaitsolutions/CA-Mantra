@@ -442,25 +442,33 @@ function normalizeAndValidateMcqQuestions(mcqQuestions = []) {
       ? 0
       : Number(question.negativeMarks);
 
-    const isBlank = !questionText && Object.values(options).every(value => !value) && !correctAnswer && !question?.marks;
+    // An untouched row added by the editor still carries its default
+    // correctAnswer and marks, so those cannot be part of the blank test or no
+    // empty row would ever be skipped. A row counts as blank when the author
+    // has typed nothing into it.
+    const isBlank = !questionText && Object.values(options).every(value => !value);
     if (isBlank) return;
 
-    if (!questionText || questionText.length > 1000) {
-      errors.push({ msg: 'Question text is required and must not exceed 1000 characters', path: `mcqQuestions[${index}].questionText` });
+    // Question and option text are deliberately not length-capped: exam
+    // questions legitimately run long (case studies, extracts, tables).
+    if (!questionText) {
+      errors.push({ msg: `Question ${index + 1}: question text is required`, path: `mcqQuestions[${index}].questionText` });
     }
-    ['A', 'B', 'C', 'D'].forEach((key) => {
-      if (!options[key] || options[key].length > 200) {
-        errors.push({ msg: `Option ${key} is required and must not exceed 200 characters`, path: `mcqQuestions[${index}].options.${key}` });
-      }
-    });
+    const missingOptions = ['A', 'B', 'C', 'D'].filter((key) => !options[key]);
+    if (missingOptions.length > 0) {
+      errors.push({
+        msg: `Question ${index + 1}: option${missingOptions.length > 1 ? 's' : ''} ${missingOptions.join(', ')} ${missingOptions.length > 1 ? 'are' : 'is'} required`,
+        path: `mcqQuestions[${index}].options`
+      });
+    }
     if (!['A', 'B', 'C', 'D'].includes(correctAnswer)) {
-      errors.push({ msg: 'Correct answer must be A, B, C, or D', path: `mcqQuestions[${index}].correctAnswer` });
+      errors.push({ msg: `Question ${index + 1}: correct answer must be A, B, C, or D`, path: `mcqQuestions[${index}].correctAnswer` });
     }
     if (!Number.isInteger(marks) || marks < 1 || marks > 100) {
-      errors.push({ msg: 'Marks must be between 1 and 100', path: `mcqQuestions[${index}].marks` });
+      errors.push({ msg: `Question ${index + 1}: marks must be between 1 and 100`, path: `mcqQuestions[${index}].marks` });
     }
     if (Number.isNaN(negativeMarks) || negativeMarks < 0) {
-      errors.push({ msg: 'Negative marks cannot be negative', path: `mcqQuestions[${index}].negativeMarks` });
+      errors.push({ msg: `Question ${index + 1}: negative marks cannot be negative`, path: `mcqQuestions[${index}].negativeMarks` });
     }
 
     normalizedQuestions.push({
